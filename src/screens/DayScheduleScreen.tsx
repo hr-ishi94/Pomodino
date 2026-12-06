@@ -16,7 +16,7 @@ import {
   Sunset,
   UserRound,
 } from 'lucide-react';
-import type { BlockStatus, DailyLog, RoutineBlock, TodoItem } from '../types';
+import type { BadHabit, BlockStatus, DailyLog, RoutineBlock, TodoItem } from '../types';
 import { getBlockSubtasks, getTodayDateString } from '../lib/storage';
 import { formatTimeFriendly, formatTimeRange, timeToMinutes } from '../lib/time';
 import { blockArea, compareTasks, isTaskForDay, taskArea } from '../lib/tasks';
@@ -38,6 +38,8 @@ interface DayScheduleScreenProps {
   onOpenTask: (task: TodoItem) => void;
   onAddTask: (dueDate: string) => void;
   onBack: () => void;
+  badHabits: BadHabit[];
+  onUpdateBadHabits: (updater: (prev: BadHabit[]) => BadHabit[]) => void;
 }
 
 type Filter = 'all' | 'work' | 'personal' | 'starred';
@@ -101,6 +103,8 @@ export const DayScheduleScreen: React.FC<DayScheduleScreenProps> = ({
   onOpenTask,
   onAddTask,
   onBack,
+  badHabits,
+  onUpdateBadHabits,
 }) => {
   const todayStr = getTodayDateString(currentTime);
   const [selected, setSelected] = useState<Date>(() => new Date(currentTime));
@@ -354,7 +358,7 @@ export const DayScheduleScreen: React.FC<DayScheduleScreenProps> = ({
         </div>
       </header>
 
-      <BadHabitBreaker />
+      <BadHabitBreaker habits={badHabits} onUpdate={onUpdateBadHabits} />
 
       <div className="flex items-end justify-between gap-3">
         <h1 className="text-[27px] leading-[1.2] tracking-tight text-ink">

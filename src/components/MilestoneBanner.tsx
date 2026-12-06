@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { PartyPopper, X } from 'lucide-react';
-import { attainedMilestones, dismissBannerToday, isBannerDismissedToday, loadBadHabits } from '../lib/badHabits';
+import { attainedMilestones, dismissBannerToday, isBannerDismissedToday } from '../lib/badHabits';
+import type { BadHabit } from '../types';
 import { getTodayDateString } from '../lib/storage';
 
 /** Daily congratulation for the highest bad-habit milestone reached; hidden for the day once closed */
-export const MilestoneBanner: React.FC = () => {
+export const MilestoneBanner: React.FC<{ habits: BadHabit[] }> = ({ habits }) => {
   const today = getTodayDateString(new Date());
   const [hidden, setHidden] = useState(() => isBannerDismissedToday(today));
-  const milestones = useMemo(() => attainedMilestones(loadBadHabits()), []);
+  const milestones = useMemo(() => attainedMilestones(habits), [habits]);
 
   if (hidden || milestones.length === 0) return null;
 
