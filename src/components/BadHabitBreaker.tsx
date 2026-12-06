@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, Plus, Star, Trash2, X } from 'lucide-react';
-import { BAD_HABITS_KEY, CELLS, TARGET_DAYS, loadBadHabits, reachedIds, targetDate, toLocalInput } from '../lib/badHabits';
+import { CELLS, TARGET_DAYS, reachedIds, targetDate, toLocalInput } from '../lib/badHabits';
 import type { BadHabit } from '../lib/badHabits';
 
 const fmt = (d: Date, dateOnly = false) =>
@@ -8,8 +8,13 @@ const fmt = (d: Date, dateOnly = false) =>
     ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }
     : { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export const BadHabitBreaker: React.FC = () => {
-  const [habits, setHabits] = useState<BadHabit[]>(loadBadHabits);
+interface BadHabitBreakerProps {
+  habits: BadHabit[];
+  /** Receives an updater so rapid taps never work from a stale list */
+  onUpdate: (updater: (prev: BadHabit[]) => BadHabit[]) => void;
+}
+
+export const BadHabitBreaker: React.FC<BadHabitBreakerProps> = ({ habits, onUpdate: setHabits }) => {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [now, setNow] = useState(() => Date.now());
   const [creating, setCreating] = useState(false);
@@ -21,14 +26,6 @@ export const BadHabitBreaker: React.FC = () => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(BAD_HABITS_KEY, JSON.stringify(habits));
-    } catch (err) {
-      console.error('Failed to save bad habits to localStorage:', err);
-    }
-  }, [habits]);
 
   const toggleOpen = (id: string) =>
     setExpanded((prev) => {

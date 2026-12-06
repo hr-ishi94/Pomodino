@@ -171,6 +171,15 @@ export type HabitQuitTracker = {
   unlockedMilestones: string[];
 };
 
+export type BadHabit = {
+  id: string;
+  aim: string;
+  motive: string;
+  createdAt: string;
+  lastBadHabitAt: string; // ISO; the clean streak counts from here
+  checked: string[]; // cell ids
+};
+
 export type PomodoroSettings = {
   focusMinutes: number;
   restMinutes: number;
@@ -204,6 +213,7 @@ export type AppData = {
   lastAutoExportDate: string | null; // P0 #1: auto weekly backup
   habitTracker?: HabitQuitTracker; // legacy single tracker
   habitTrackers?: HabitQuitTracker[]; // multiple bad habit cards
+  badHabits?: BadHabit[]; // v6: moved here from its own localStorage key so backups include it
   dreamAssessment?: DreamAssessment | null; // Dream & Life Targets assessment
   pomodoroStats?: PomodoroStats;
   coins?: number; // Total COS coins collected (default 0)

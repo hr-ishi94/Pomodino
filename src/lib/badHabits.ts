@@ -1,15 +1,11 @@
-export const BAD_HABITS_KEY = 'focus-bad-habits';
+import type { BadHabit } from '../types';
+
+export type { BadHabit };
+
+/** Pre-v6 storage key; read once to migrate into the main app data */
+export const LEGACY_BAD_HABITS_KEY = 'focus-bad-habits';
 const BANNER_DISMISS_KEY = 'focus-bad-habits-banner-dismissed';
 export const TARGET_DAYS = 90;
-
-export interface BadHabit {
-  id: string;
-  aim: string;
-  motive: string;
-  createdAt: string;
-  lastBadHabitAt: string; // ISO; the clean streak counts from here
-  checked: string[]; // cell ids
-}
 
 export interface Cell {
   id: string;
@@ -39,11 +35,19 @@ export const CELLS: Cell[] = [
   }),
 ];
 
-export function loadBadHabits(): BadHabit[] {
+export function normalizeBadHabits(raw: unknown): BadHabit[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((h: BadHabit) => ({
+    ...h,
+    lastBadHabitAt: h.lastBadHabitAt || h.createdAt,
+    checked: Array.isArray(h.checked) ? h.checked : [],
+  }));
+}
+
+/** Reads bad habits saved by pre-v6 versions under their own key */
+export function loadLegacyBadHabits(): BadHabit[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(BAD_HABITS_KEY) || '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((h: BadHabit) => ({ ...h, lastBadHabitAt: h.lastBadHabitAt || h.createdAt }));
+    return normalizeBadHabits(JSON.parse(localStorage.getItem(LEGACY_BAD_HABITS_KEY) || '[]'));
   } catch {
     return [];
   }

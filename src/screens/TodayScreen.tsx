@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { MilestoneBanner } from '../components/MilestoneBanner';
 import { Bell, Plus, ClipboardList, ClipboardCheck, Clipboard } from 'lucide-react';
-import type { TodoItem, TodoStatus } from '../types';
+import type { BadHabit, TodoItem, TodoStatus } from '../types';
 import { STATUS_ORDER, compareTasks, greeting, isTaskForDay } from '../lib/tasks';
 import { getTodayDateString } from '../lib/storage';
 import { StatusPills, TaskCard } from '../components/TaskCard';
 
 interface TodayScreenProps {
   todos: TodoItem[];
+  badHabits: BadHabit[];
   userName: string;
   profileImage?: string;
   currentTime: Date;
@@ -104,6 +105,7 @@ const Stat: React.FC<{ icon: React.ReactNode; label: string; value: number }> = 
 
 export const TodayScreen: React.FC<TodayScreenProps> = ({
   todos,
+  badHabits,
   userName,
   profileImage,
   currentTime,
@@ -156,7 +158,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         </div>
       </header>
 
-      <MilestoneBanner />
+      <MilestoneBanner habits={badHabits} />
 
       <h1 className="text-[27px] leading-[1.2] tracking-tight text-ink">
         <span className="font-normal">Let's Make</span>

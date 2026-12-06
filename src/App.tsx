@@ -12,6 +12,7 @@ import type {
   TodoPriority,
   TodoStatus,
   HabitQuitTracker,
+  BadHabit,
   DreamAssessment,
   BrainDumpTag,
   Reward,
@@ -83,6 +84,10 @@ export function App() {
       habitTrackers: updated,
       habitTracker: updated[0] || prev.habitTracker,
     }));
+  };
+
+  const handleUpdateBadHabits = (updater: (prev: BadHabit[]) => BadHabit[]) => {
+    setAppData((prev) => ({ ...prev, badHabits: updater(prev.badHabits ?? []) }));
   };
 
   const handleUpdateDreamAssessment = (assessment: DreamAssessment | null) => {
@@ -638,6 +643,7 @@ export function App() {
         {currentTab === 'today' && (
           <TodayScreen
             todos={appData.todos}
+            badHabits={appData.badHabits ?? []}
             userName={appData.userName ?? 'Kendrick'}
             profileImage={appData.profileImage}
             currentTime={currentTime}
@@ -676,6 +682,8 @@ export function App() {
             onOpenTask={openTask}
             onAddTask={openNewTask}
             onBack={() => setCurrentTab('today')}
+            badHabits={appData.badHabits ?? []}
+            onUpdateBadHabits={handleUpdateBadHabits}
           />
         )}
 

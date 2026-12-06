@@ -12,8 +12,10 @@ import type {
   HabitMilestone,
   HabitQuitTracker,
   Category,
-  Reward
+  Reward,
+  BadHabit
 } from '../types';
+import { loadLegacyBadHabits, normalizeBadHabits } from './badHabits';
 
 export const STORAGE_KEY = 'focus-app-data';
 
@@ -374,7 +376,7 @@ export const DEFAULT_PROJECTS: string[] = ['Work', 'Personal', 'Health', 'Learni
 export const DEFAULT_TODOS: TodoItem[] = [];
 
 export const INITIAL_APP_DATA: AppData = {
-  version: 5,
+  version: 6,
   routineBlocks: DEFAULT_WEEKDAY_BLOCKS,
   routineSets: DEFAULT_ROUTINE_SETS,
   routineSchedule: DEFAULT_ROUTINE_SCHEDULE,
@@ -406,6 +408,7 @@ export const INITIAL_APP_DATA: AppData = {
   userName: 'Kendrick',
   redemptions: [],
   projects: DEFAULT_PROJECTS,
+  badHabits: [],
 };
 
 // Default checklist items per block category (used when a block has no custom subtasks)
@@ -506,90 +509,102 @@ export function loadAppData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      saveAppData(INITIAL_APP_DATA);
-      return INITIAL_APP_DATA;
+      const fresh: AppData = { ...INITIAL_APP_DATA, badHabits: loadLegacyBadHabits() };
+      saveAppData(fresh);
+      return fresh;
     }
     const parsed = JSON.parse(raw) as Partial<AppData>;
-    
-    // Migration to v2: Ensure routineSets, routineSchedule, and sprints exist
-    let routineSets = parsed.routineSets;
-    if (!routineSets || routineSets.length === 0) {
-      const existingBlocks = parsed.routineBlocks && parsed.routineBlocks.length > 0
-        ? parsed.routineBlocks
-        : DEFAULT_WEEKDAY_BLOCKS;
-      routineSets = [
-        { id: 'set-weekday', name: 'Weekday', blocks: existingBlocks },
-        { id: 'set-saturday', name: 'Saturday', blocks: DEFAULT_SATURDAY_BLOCKS },
-        { id: 'set-sunday', name: 'Sunday', blocks: DEFAULT_SUNDAY_BLOCKS },
-      ];
-    }
-
-    const routineSchedule = parsed.routineSchedule || DEFAULT_ROUTINE_SCHEDULE;
-    let sprints = parsed.sprints && parsed.sprints.length > 0 ? parsed.sprints : DEFAULT_SPRINTS;
-    // Ensure all sprints have a topics array
-    sprints = sprints.map((s, idx) => {
-      if (!s.topics || s.topics.length === 0) {
-        const defaultMatch = DEFAULT_SPRINTS.find((ds) => ds.id === s.id) || DEFAULT_SPRINTS[idx];
-        return {
-          ...s,
-          description: s.description || defaultMatch?.description || '',
-          category: s.category || defaultMatch?.category || 'General',
-          topics: defaultMatch?.topics || [],
-        };
-      }
-      return s;
-    });
-
-    const rawTodos = Array.isArray(parsed.todos) ? parsed.todos : DEFAULT_TODOS;
-    const todos: TodoItem[] = rawTodos.map(migrateTodo);
-
-    // Multiple habits migration
-    let habitTrackers = parsed.habitTrackers;
-    if (!habitTrackers || habitTrackers.length === 0) {
-      if (parsed.habitTracker) {
-        habitTrackers = [parsed.habitTracker];
-      } else {
-        habitTrackers = DEFAULT_HABIT_TRACKERS;
-      }
-    }
-
-    const data: AppData = {
-      version: 5,
-      routineBlocks: parsed.routineBlocks || DEFAULT_WEEKDAY_BLOCKS,
-      routineSets,
-      routineSchedule,
-      sprints,
-      todos,
-      dailyLogs: parsed.dailyLogs || {},
-      brainDump: parsed.brainDump || [],
-      streak: parsed.streak || DEFAULT_STREAK,
-      weeklyRetroNotes: parsed.weeklyRetroNotes || {},
-      settings: {
-        notificationsEnabled: parsed.settings?.notificationsEnabled ?? false,
-        soundEnabled: parsed.settings?.soundEnabled ?? true,
-        theme: parsed.settings?.theme ?? 'system',
-        pomodoro: parsed.settings?.pomodoro || { focusMinutes: 25, restMinutes: 5 },
-      },
-      lastAutoExportDate: parsed.lastAutoExportDate || null,
-      habitTracker: habitTrackers[0] || DEFAULT_HABIT_TRACKER,
-      habitTrackers,
-      dreamAssessment: parsed.dreamAssessment || null,
-      pomodoroStats: parsed.pomodoroStats || {
-        todayCompleted: 0,
-        lastDate: getTodayDateString(),
-        totalCompleted: 0,
-      },
-      coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
-      userName: parsed.userName || 'Kendrick',
-      redemptions: Array.isArray(parsed.redemptions) ? parsed.redemptions : [],
-      projects: Array.isArray(parsed.projects) && parsed.projects.length > 0 ? parsed.projects : DEFAULT_PROJECTS,
-    };
-
-    return data;
+    // v6: bad habits used to live under their own key
+    return normalizeAppData(parsed, parsed.badHabits === undefined ? loadLegacyBadHabits() : []);
   } catch (err) {
     console.error('Failed to load focus app data from localStorage:', err);
     return INITIAL_APP_DATA;
   }
+}
+
+/**
+ * Fills in every missing field and migrates old shapes. Pure: used by both
+ * loadAppData and importAppDataJSON so a restored backup keeps every field.
+ * `fallbackBadHabits` is used only when the data has no `badHabits` field (pre-v6).
+ */
+export function normalizeAppData(parsed: Partial<AppData>, fallbackBadHabits: BadHabit[] = []): AppData {
+  // Migration to v2: Ensure routineSets, routineSchedule, and sprints exist
+  let routineSets = parsed.routineSets;
+  if (!routineSets || routineSets.length === 0) {
+    const existingBlocks = parsed.routineBlocks && parsed.routineBlocks.length > 0
+      ? parsed.routineBlocks
+      : DEFAULT_WEEKDAY_BLOCKS;
+    routineSets = [
+      { id: 'set-weekday', name: 'Weekday', blocks: existingBlocks },
+      { id: 'set-saturday', name: 'Saturday', blocks: DEFAULT_SATURDAY_BLOCKS },
+      { id: 'set-sunday', name: 'Sunday', blocks: DEFAULT_SUNDAY_BLOCKS },
+    ];
+  }
+
+  const routineSchedule = parsed.routineSchedule || DEFAULT_ROUTINE_SCHEDULE;
+  let sprints = parsed.sprints && parsed.sprints.length > 0 ? parsed.sprints : DEFAULT_SPRINTS;
+  // Ensure all sprints have a topics array
+  sprints = sprints.map((s, idx) => {
+    if (!s.topics || s.topics.length === 0) {
+      const defaultMatch = DEFAULT_SPRINTS.find((ds) => ds.id === s.id) || DEFAULT_SPRINTS[idx];
+      return {
+        ...s,
+        description: s.description || defaultMatch?.description || '',
+        category: s.category || defaultMatch?.category || 'General',
+        topics: defaultMatch?.topics || [],
+      };
+    }
+    return s;
+  });
+
+  const rawTodos = Array.isArray(parsed.todos) ? parsed.todos : DEFAULT_TODOS;
+  const todos: TodoItem[] = rawTodos.map(migrateTodo);
+
+  // Multiple habits migration
+  let habitTrackers = parsed.habitTrackers;
+  if (!habitTrackers || habitTrackers.length === 0) {
+    if (parsed.habitTracker) {
+      habitTrackers = [parsed.habitTracker];
+    } else {
+      habitTrackers = DEFAULT_HABIT_TRACKERS;
+    }
+  }
+
+  const data: AppData = {
+    version: 6,
+    routineBlocks: parsed.routineBlocks || DEFAULT_WEEKDAY_BLOCKS,
+    routineSets,
+    routineSchedule,
+    sprints,
+    todos,
+    dailyLogs: parsed.dailyLogs || {},
+    brainDump: parsed.brainDump || [],
+    streak: parsed.streak || DEFAULT_STREAK,
+    weeklyRetroNotes: parsed.weeklyRetroNotes || {},
+    settings: {
+      notificationsEnabled: parsed.settings?.notificationsEnabled ?? false,
+      soundEnabled: parsed.settings?.soundEnabled ?? true,
+      theme: parsed.settings?.theme ?? 'system',
+      pomodoro: parsed.settings?.pomodoro || { focusMinutes: 25, restMinutes: 5 },
+    },
+    lastAutoExportDate: parsed.lastAutoExportDate || null,
+    habitTracker: habitTrackers[0] || DEFAULT_HABIT_TRACKER,
+    habitTrackers,
+    dreamAssessment: parsed.dreamAssessment || null,
+    pomodoroStats: parsed.pomodoroStats || {
+      todayCompleted: 0,
+      lastDate: getTodayDateString(),
+      totalCompleted: 0,
+    },
+    coins: typeof parsed.coins === 'number' ? parsed.coins : 0,
+    userName: parsed.userName || 'Kendrick',
+    profileImage: typeof parsed.profileImage === 'string' ? parsed.profileImage : undefined,
+    redemptions: Array.isArray(parsed.redemptions) ? parsed.redemptions : [],
+    projects: Array.isArray(parsed.projects) && parsed.projects.length > 0 ? parsed.projects : DEFAULT_PROJECTS,
+    badHabits: parsed.badHabits === undefined ? fallbackBadHabits : normalizeBadHabits(parsed.badHabits),
+  };
+
+  return data;
 }
 
 export function saveAppData(data: AppData): void {
@@ -710,31 +725,13 @@ export function checkAndRunAutoWeeklyBackup(appData: AppData, now: Date = new Da
 export function importAppDataJSON(jsonStr: string): { success: boolean; data?: AppData; error?: string } {
   try {
     const parsed = JSON.parse(jsonStr);
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { success: false, error: 'Invalid JSON format' };
     }
 
-    const cleanData: AppData = {
-      version: parsed.version || 3,
-      routineBlocks: Array.isArray(parsed.routineBlocks) ? parsed.routineBlocks : DEFAULT_WEEKDAY_BLOCKS,
-      routineSets: Array.isArray(parsed.routineSets) ? parsed.routineSets : DEFAULT_ROUTINE_SETS,
-      routineSchedule: parsed.routineSchedule || DEFAULT_ROUTINE_SCHEDULE,
-      sprints: Array.isArray(parsed.sprints) ? parsed.sprints : DEFAULT_SPRINTS,
-      todos: Array.isArray(parsed.todos) ? parsed.todos.map(migrateTodo) : [],
-      projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_PROJECTS,
-      dailyLogs: parsed.dailyLogs || {},
-      brainDump: Array.isArray(parsed.brainDump) ? parsed.brainDump : [],
-      streak: parsed.streak || DEFAULT_STREAK,
-      weeklyRetroNotes: parsed.weeklyRetroNotes || {},
-      settings: parsed.settings || { notificationsEnabled: false, soundEnabled: true, theme: 'system' },
-      lastAutoExportDate: parsed.lastAutoExportDate || null,
-      habitTracker: parsed.habitTracker || DEFAULT_HABIT_TRACKER,
-      pomodoroStats: parsed.pomodoroStats || {
-        todayCompleted: 0,
-        lastDate: getTodayDateString(),
-        totalCompleted: 0,
-      },
-    };
+    // Pre-v6 backups have no badHabits: keep the ones already in the app
+    const fallbackBadHabits = parsed.badHabits === undefined ? (loadAppData().badHabits ?? []) : [];
+    const cleanData = normalizeAppData(parsed as Partial<AppData>, fallbackBadHabits);
 
     saveAppData(cleanData);
     return { success: true, data: cleanData };
